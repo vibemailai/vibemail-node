@@ -282,3 +282,25 @@ describe("get, cancel and templates", () => {
     expect(await client(impl).emails.cancel("e1")).toEqual({} as any);
   });
 });
+
+describe("constructor", () => {
+  test("accepts a bare api key, as Resend does", () => {
+    const v = new VibeMail("vm_test");
+    expect(v.baseUrl).toBe("https://vibemail.ai");
+  });
+
+  test("accepts a bare key with options alongside", () => {
+    const v = new VibeMail("vm_test", { baseUrl: "https://example.test/" });
+    expect(v.baseUrl).toBe("https://example.test");
+  });
+
+  test("still accepts an options object", () => {
+    const v = new VibeMail({ apiKey: "vm_test", baseUrl: "https://example.test" });
+    expect(v.baseUrl).toBe("https://example.test");
+  });
+
+  test("says how to pass the key when it is missing", () => {
+    expect(() => new VibeMail({} as never)).toThrow(/apiKey is required/);
+    expect(() => new VibeMail("")).toThrow(/new VibeMail\(process\.env/);
+  });
+});

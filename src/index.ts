@@ -222,8 +222,15 @@ export class VibeMail {
   private readonly maxRetries: number;
   private readonly fetchImpl: typeof fetch;
 
-  constructor(opts: VibeMailOptions) {
-    if (!opts?.apiKey) throw new Error("apiKey is required");
+  constructor(optsOrKey: VibeMailOptions | string, extra: Omit<VibeMailOptions, "apiKey"> = {}) {
+    const opts: VibeMailOptions =
+      typeof optsOrKey === "string" ? { apiKey: optsOrKey, ...extra } : optsOrKey;
+    if (!opts?.apiKey) {
+      throw new Error(
+        "apiKey is required. Pass it directly, new VibeMail(process.env.VIBEMAIL_API_KEY), "
+        + "or as an option, new VibeMail({ apiKey }).",
+      );
+    }
     this.apiKey = opts.apiKey;
     this.baseUrl = (opts.baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.timeout = opts.timeout ?? 30_000;

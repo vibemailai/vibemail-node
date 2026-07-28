@@ -11,7 +11,7 @@ npm install @vibemailai/sdk
 ```ts
 import { VibeMail } from "@vibemailai/sdk";
 
-const vibemail = new VibeMail({ apiKey: process.env.VIBEMAIL_API_KEY! });
+const vibemail = new VibeMail(process.env.VIBEMAIL_API_KEY!);
 
 const { id } = await vibemail.send({
   from: "hello@yourdomain.com",
@@ -128,6 +128,15 @@ try {
 ```
 
 ## Options
+
+Either form works:
+
+```ts
+new VibeMail("vm_live_...");
+new VibeMail("vm_live_...", { timeout: 10_000 });
+new VibeMail({ apiKey: "vm_live_...", timeout: 10_000 });
+```
+
 
 | Option | Default | |
 | --- | --- | --- |
