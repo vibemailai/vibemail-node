@@ -402,3 +402,18 @@ describe("suppressions", () => {
     expect(page.data[0]!.reason).toBe("hard_bounce");
   });
 });
+
+describe("version", () => {
+  test("the exported constant matches package.json", async () => {
+    // These drifted once: the constant was bumped and package.json was not, so
+    // the tag guard in CI rejected the release at the last step.
+    const pkg = await Bun.file(new URL("../package.json", import.meta.url)).json();
+    expect(VERSION).toBe(pkg.version);
+  });
+
+  test("the user agent reports that same version", async () => {
+    const { impl, calls } = mockFetch([{ body: { id: "e1", status: "queued" } }]);
+    await client(impl).send({ to: "a@b.c", subject: "s", text: "t" });
+    expect(calls[0]!.headers["User-Agent"]).toContain(VERSION);
+  });
+});
