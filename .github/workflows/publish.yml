@@ -7,8 +7,10 @@ on:
 
 permissions:
   contents: read
-  # Lets npm record a signed provenance attestation linking the published
-  # tarball back to this workflow run and commit.
+  # npm verifies this workflow's OIDC identity directly, so there is no
+  # long-lived token to store or leak, and provenance comes from the same
+  # identity. Needs the package on npmjs.com to name this repository and this
+  # workflow file as a trusted publisher.
   id-token: write
 
 jobs:
@@ -22,6 +24,11 @@ jobs:
         with:
           node-version: "22"
           registry-url: "https://registry.npmjs.org"
+
+      # Trusted publishing landed in npm 11.5.1. The npm bundled with Node 22
+      # is older and would quietly fall back to looking for a token.
+      - run: npm install -g npm@latest
+      - run: npm --version
 
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
@@ -39,6 +46,5 @@ jobs:
             exit 1
           fi
 
-      - run: npm publish --provenance --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      # No token and no --provenance flag: trusted publishing supplies both.
+      - run: npm publish --access public
