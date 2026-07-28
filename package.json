@@ -1,7 +1,7 @@
 {
-  "name": "@vibemail/sdk",
+  "name": "@vibemailai/sdk",
   "version": "1.0.0",
-  "description": "Official VibeMail SDK for TypeScript, Node and Bun — transactional email",
+  "description": "Official VibeMail SDK for TypeScript, Node and Bun",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

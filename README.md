@@ -3,13 +3,13 @@
 Official SDK for the [VibeMail](https://vibemail.ai) transactional email API. Works in Node 18+, Bun and Deno. No runtime dependencies.
 
 ```bash
-npm install @vibemail/sdk
+npm install @vibemailai/sdk
 ```
 
 ## Send an email
 
 ```ts
-import { VibeMail } from "@vibemail/sdk";
+import { VibeMail } from "@vibemailai/sdk";
 
 const vibemail = new VibeMail({ apiKey: process.env.VIBEMAIL_API_KEY! });
 
@@ -113,7 +113,7 @@ Your component is rendered in your process, not on our servers. It may close ove
 ## Errors
 
 ```ts
-import { VibeMailError, VibeMailTimeoutError } from "@vibemail/sdk";
+import { VibeMailError, VibeMailTimeoutError } from "@vibemailai/sdk";
 
 try {
   await vibemail.send({ to: "ada@example.com", subject: "Hi", text: "..." });

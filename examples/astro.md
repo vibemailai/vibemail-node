@@ -14,7 +14,7 @@ VIBEMAIL_API_KEY=vm_live_...
 
 ```ts
 import type { APIRoute } from "astro";
-import { VibeMail, VibeMailError } from "@vibemail/sdk";
+import { VibeMail, VibeMailError } from "@vibemailai/sdk";
 
 const vibemail = new VibeMail({ apiKey: import.meta.env.VIBEMAIL_API_KEY });
 
