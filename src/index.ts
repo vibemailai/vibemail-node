@@ -1,13 +1,20 @@
 /**
  * Official VibeMail SDK for TypeScript, Node and Bun.
  *
- * The surface here is deliberately limited to endpoints the API actually
- * serves. Methods for domains, webhooks, analytics and suppressions existed in
- * an earlier draft and returned 404 against every deployment; they are absent
- * rather than broken, and will return when the endpoints do.
+ * The surface here is limited to endpoints the API actually serves. Webhooks
+ * and analytics are still absent rather than broken, and will return when the
+ * endpoints do.
  */
 
-export const VERSION = "1.0.0";
+export const VERSION = "1.2.0";
+
+function qs(opts: Record<string, unknown>): string {
+  const parts = Object.entries(opts)
+    .filter(([, v]) => v !== undefined && v !== null && v !== "")
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`);
+  return parts.length > 0 ? `?${parts.join("&")}` : "";
+}
 
 const DEFAULT_BASE_URL = "https://vibemail.ai";
 
@@ -79,6 +86,61 @@ export type Template = {
   html_body?: string;
   text_body?: string;
 };
+
+/** A page of results. `total` counts everything matching, not just this page. */
+export type Page<T> = {
+  object: "list";
+  total: number;
+  limit: number;
+  offset: number;
+  data: T[];
+};
+
+export type ListOptions = {
+  /** Defaults to 50, capped at 100. */
+  limit?: number;
+  offset?: number;
+};
+
+export type DnsRecord = {
+  type: string;
+  /** The record name to create, fully qualified. */
+  host: string;
+  value: string;
+  priority?: number;
+};
+
+/** Keyed by purpose: `verification`, `mx`, `spf`, `dmarc`. */
+export type DnsRecords = Record<string, DnsRecord>;
+
+export type Domain = {
+  object: "domain";
+  id: number;
+  domain: string;
+  is_verified: boolean;
+  verification_token?: string;
+  created_at?: string;
+  /** Present on `get` and `create`: what to publish to verify the domain. */
+  dns_records?: DnsRecords;
+};
+
+export type Contact = {
+  object: "contact";
+  id: number;
+  email: string;
+  name?: string | null;
+  notes?: string | null;
+  created_at?: string;
+};
+
+export type Suppression = {
+  object: "suppression";
+  email: string;
+  reason?: string | null;
+  created_at?: string;
+};
+
+export type Deleted<K extends string> = { object: K; deleted: true } & Record<string, unknown>;
 
 export type VibeMailOptions = {
   apiKey: string;
@@ -338,6 +400,48 @@ export class VibeMail {
 
   templates = {
     list: (): Promise<Template[]> => this.request<Template[]>("GET", "/v1/templates"),
+  };
+
+  domains = {
+    /** Every domain on the account, newest first. */
+    list: (opts: ListOptions = {}): Promise<Page<Domain>> =>
+      this.request<Page<Domain>>("GET", `/v1/domains${qs(opts)}`),
+
+    /** One domain, including the DNS records that verify it. */
+    get: (id: string | number): Promise<Domain> =>
+      this.request<Domain>("GET", `/v1/domains/${encodeURIComponent(String(id))}`),
+
+    /**
+     * Add a domain. The response carries the DNS records to publish; the domain
+     * stays unverified until they resolve.
+     */
+    create: (domain: string): Promise<Domain> =>
+      this.request<Domain>("POST", "/v1/domains", { domain }),
+
+    /** Remove a domain. Mail already sent from it is unaffected. */
+    delete: (id: string | number): Promise<Deleted<"domain">> =>
+      this.request<Deleted<"domain">>("DELETE", `/v1/domains/${encodeURIComponent(String(id))}`),
+  };
+
+  contacts = {
+    /** Pass `search` to match against address or name. */
+    list: (opts: ListOptions & { search?: string } = {}): Promise<Page<Contact>> =>
+      this.request<Page<Contact>>("GET", `/v1/contacts${qs(opts)}`),
+
+    create: (contact: { email: string; name?: string; notes?: string }): Promise<Contact> =>
+      this.request<Contact>("POST", "/v1/contacts", compact(contact as Record<string, unknown>)),
+
+    delete: (id: string | number): Promise<Deleted<"contact">> =>
+      this.request<Deleted<"contact">>("DELETE", `/v1/contacts/${encodeURIComponent(String(id))}`),
+  };
+
+  suppressions = {
+    /**
+     * Addresses that will not be sent to: hard bounces, complaints and manual
+     * blocks. Sending to one of these is dropped rather than attempted.
+     */
+    list: (opts: ListOptions = {}): Promise<Page<Suppression>> =>
+      this.request<Page<Suppression>>("GET", `/v1/suppressions${qs(opts)}`),
   };
 
   /** Shorthand for `emails.send`. */

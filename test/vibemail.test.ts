@@ -304,3 +304,101 @@ describe("constructor", () => {
     expect(() => new VibeMail("")).toThrow(/new VibeMail\(process\.env/);
   });
 });
+
+describe("domains", () => {
+  test("lists with paging", async () => {
+    const { impl, calls } = mockFetch([{
+      body: { object: "list", total: 2, limit: 50, offset: 0, data: [] },
+    }]);
+    const page = await client(impl).domains.list({ limit: 10, offset: 20 });
+
+    expect(calls[0]!.method).toBe("GET");
+    expect(calls[0]!.url).toBe("https://vibemail.ai/v1/domains?limit=10&offset=20");
+    expect(page.total).toBe(2);
+  });
+
+  test("omits empty paging options rather than sending blanks", async () => {
+    const { impl, calls } = mockFetch([{ body: { object: "list", data: [] } }]);
+    await client(impl).domains.list();
+    expect(calls[0]!.url).toBe("https://vibemail.ai/v1/domains");
+  });
+
+  test("creates and returns the records to publish", async () => {
+    const { impl, calls } = mockFetch([{
+      status: 201,
+      body: {
+        object: "domain", id: 7, domain: "example.com", is_verified: false,
+        dns_records: {
+          verification: {
+            type: "TXT", host: "_vibemail-verify.example.com", value: "vibemail-verify=abc",
+          },
+          mx: { type: "MX", host: "example.com", value: "mail.vibemail.ai", priority: 10 },
+        },
+      },
+    }]);
+    const d = await client(impl).domains.create("example.com");
+
+    expect(calls[0]!.method).toBe("POST");
+    expect(calls[0]!.body).toEqual({ domain: "example.com" });
+    expect(d.dns_records?.verification!.type).toBe("TXT");
+    expect(d.dns_records?.verification!.host).toBe("_vibemail-verify.example.com");
+    expect(d.dns_records?.mx!.priority).toBe(10);
+  });
+
+  test("escapes the id in the path", async () => {
+    const { impl, calls } = mockFetch([{ body: { object: "domain", deleted: true } }]);
+    await client(impl).domains.delete("7 8");
+    expect(calls[0]!.url).toBe("https://vibemail.ai/v1/domains/7%208");
+    expect(calls[0]!.method).toBe("DELETE");
+  });
+
+  test("surfaces a rejected domain as an error", async () => {
+    const { impl } = mockFetch([{ status: 400, body: { error: '"nope" is not a domain.' } }]);
+    await expect(client(impl).domains.create("nope")).rejects.toThrow("not a domain");
+  });
+
+  test("a plan limit comes back as a 402 that is not retried", async () => {
+    const { impl, calls } = mockFetch([
+      { status: 402, body: { error: "Your plan allows 1 domain.", limit: 1 } },
+      { status: 201, body: { object: "domain" } },
+    ]);
+    const vm = new VibeMail({ apiKey: "k", fetch: impl, maxRetries: 3 });
+    await expect(vm.domains.create("second.com")).rejects.toMatchObject({ status: 402 });
+    expect(calls.length).toBe(1);
+  });
+});
+
+describe("contacts", () => {
+  test("passes a search term through", async () => {
+    const { impl, calls } = mockFetch([{ body: { object: "list", data: [] } }]);
+    await client(impl).contacts.list({ search: "a@b.c", limit: 5 });
+    expect(calls[0]!.url).toBe("https://vibemail.ai/v1/contacts?limit=5&search=a%40b.c");
+  });
+
+  test("drops fields that were not given", async () => {
+    const { impl, calls } = mockFetch([{ status: 201, body: { object: "contact", id: 1 } }]);
+    await client(impl).contacts.create({ email: "a@b.c" });
+    expect(calls[0]!.body).toEqual({ email: "a@b.c" });
+  });
+
+  test("sends the optional fields when they are given", async () => {
+    const { impl, calls } = mockFetch([{ status: 201, body: { object: "contact", id: 1 } }]);
+    await client(impl).contacts.create({ email: "a@b.c", name: "A", notes: "met at a talk" });
+    expect(calls[0]!.body).toEqual({ email: "a@b.c", name: "A", notes: "met at a talk" });
+  });
+});
+
+describe("suppressions", () => {
+  test("reads the list", async () => {
+    const { impl, calls } = mockFetch([{
+      body: {
+        object: "list", total: 1, limit: 50, offset: 0,
+        data: [{ object: "suppression", email: "bounced@example.com", reason: "hard_bounce" }],
+      },
+    }]);
+    const page = await client(impl).suppressions.list();
+
+    expect(calls[0]!.url).toBe("https://vibemail.ai/v1/suppressions");
+    expect(page.data[0]!.reason).toBe("hard_bounce");
+  });
+});
